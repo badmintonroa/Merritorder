@@ -27,10 +27,12 @@ Trefferquote = 1 − Summe der Abweichungen / Summe der echten Preise.
 
 | | Stunde | Tag | Woche | Monat |
 |---|---|---|---|---|
-| 2025 | 84,9 % | 91,2 % | 95,4 % | 96,3 % |
-| 2026 (bis 22.12.) | 85,5 % | 89,5 % | 92,3 % | 93,5 % |
+| 2025 | 84,8 % | 90,8 % | 94,8 % | 95,8 % |
+| 2026 (bis 22.12.) | 84,6 % | 89,5 % | 92,2 % | 93,0 % |
 
-Über beide Jahre: 90,2 % der Tagespreise, 89,8 % in den Prüfwochen, die nicht zum Einstellen benutzt wurden. Nachrechnen: `node tools/check.js`.
+Über beide Jahre: 90,0 % der Tagespreise, 89,6 % in den Prüfwochen, die nicht zum Einstellen benutzt wurden. Nachrechnen: `node tools/check.js`.
+
+Mittlerer Abstand zwischen billigster und teuerster Stunde am Tag: 2025 echt 124 €, Modell 111 €; 2026 echt 156 €, Modell 152 €.
 
 Echte Preise gehen nicht in die Rechnung ein, sie dienten nur zum Einstellen der Parameter in `model.js`.
 

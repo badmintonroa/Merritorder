@@ -18,7 +18,7 @@ const T = {
 // Investitionsgruppen: Anteil am Geld je Technik
 const GR = {
   ee:  { n:'Erneuerbare', c:'--wind', w:{ on:.45, pv:.3, off:.25 }, d:'Drückt den Preis, wenn Wind weht oder die Sonne scheint, und spart am meisten CO₂. Hilft kaum in dunklen, windstillen Wochen.' },
-  flex:{ n:'Speicher und Flexibilität', c:'--bat', w:{ bat:.75, psp:.15, flex:.1 }, d:'Schiebt billigen Strom in teure Stunden. Kappt Spitzen, hält aber nur Stunden durch, keine ganze Woche.' },
+  flex:{ n:'Speicher und Flexibilität', c:'--bat', w:{ bat:.75, psp:.15, flex:.1 }, d:'Kauft mittags billig und verkauft abends teuer. Darum sinkt vor allem der Abendpreis, der Durchschnitt oft kaum. Hält nur Stunden durch, keine windstille Woche.' },
   gas: { n:'Gaskraftwerke', c:'--gas', w:{ ccgt:.6, gt:.4 }, d:'Sichere Leistung für knappe Stunden. Der Preis bleibt am Gas und am CO₂-Preis hängen.' },
   nuc: { n:'Kernkraft', c:'--nuc', w:{ nuc:1 }, d:'Läuft fast immer und ohne CO₂, kostet aber je GW rund zehnmal so viel wie Gas.' },
   mix: { n:'Ausgewogener Mix', c:'--ink', w:{}, d:'Zur Hälfte Erneuerbare, je ein Viertel Speicher und Gaskraftwerke.' }
@@ -49,7 +49,7 @@ const touched = () => S.gasK !== 1 || S.co2 !== 1 || S.demand !== 0 || S.orders.
 
 // --- Rechnen im Hintergrund
 let post, worker, cur = null, ref = null, refs = {}, own = {}, refKey = '', levs = {}, seq = 0;
-const slim = r => ({ avg: r.avg, max: r.max, neg: r.neg, hi: r.hi, top: r.top, spread: r.spread, co2: r.co2, peak: r.peak, rev: r.rev, cost: r.cost, load: r.load, gen: r.gen, im: r.im, ex: r.ex, mon: [...r.mon], day: r.day });
+const slim = r => ({ avg: r.avg, max: r.max, neg: r.neg, hi: r.hi, top: r.top, spread: r.spread, eve: r.eve, co2: r.co2, peak: r.peak, rev: r.rev, cost: r.cost, load: r.load, gen: r.gen, im: r.im, ex: r.ex, mon: [...r.mon], day: r.day });
 function job(m, out) { const r = World.run(m.y, m.sc); if (m.full) { r.y = { on: r.y.on, off: r.y.off, pv: r.y.pv, load: r.y.load, inst: r.y.inst, gas: r.y.gas, gasD: r.y.gasD, co2: r.y.co2 }; out({ ...m, r }); } else out({ ...m, r: slim(r) }); }
 function got(m) {
   if (m.id !== seq && m.t !== 'fit') return;
@@ -177,7 +177,7 @@ function drawYear() {
 const cursor = h => { const l = $('cur'); if (l && yf) { const x = yf.X(h / 24); l.setAttribute('x1', x); l.setAttribute('x2', x); } };
 function drawFacts() {
   const r = cur, b = ref || cur, re = r.gen.on + r.gen.off + r.gen.pv + r.gen.bio + r.gen.hyd; const d = (k, u, n, dg = 0) => touched() ? ` (${sg(r[k] - b[k], dg)})` : '';
-  $('facts').innerHTML = [[nf(r.max) + ' €', 'teuerste Stunde' + d('max')], [nf(r.neg), 'Stunden mit negativem Preis' + d('neg')], [nf(r.top), 'Stunden über 500 €' + d('top')], [nf(r.co2) + ' Mio. t', 'CO₂ der Kraftwerke' + d('co2')], [nf(re / r.load * 100) + ' %', 'Erneuerbare am Verbrauch'], [sg(r.im - r.ex) + ' TWh', r.im >= r.ex ? 'Import überwiegt' : 'Export überwiegt'], [nf(r.cost) + ' Mrd. €', 'Stromeinkauf an der Börse' + d('cost')]].map(([a, t]) => `<div><strong>${a}</strong><span>${t}</span></div>`).join('');
+  $('facts').innerHTML = [[nf(r.max) + ' €', 'teuerste Stunde' + d('max')], [nf(r.eve) + ' €', 'Abendpreis, 18 bis 22 Uhr' + d('eve')], [nf(r.spread) + ' €', 'Abstand billigste zu teuerste Stunde am Tag' + d('spread')], [nf(r.neg), 'Stunden mit negativem Preis' + d('neg')], [nf(r.top), 'Stunden über 500 €' + d('top')], [nf(r.co2) + ' Mio. t', 'CO₂ der Kraftwerke' + d('co2')], [nf(re / r.load * 100) + ' %', 'Erneuerbare am Verbrauch'], [sg(r.im - r.ex) + ' TWh', r.im >= r.ex ? 'Import überwiegt' : 'Export überwiegt'], [nf(r.cost) + ' Mrd. €', 'Stromeinkauf an der Börse' + d('cost')]].map(([a, t]) => `<div><strong>${a}</strong><span>${t}</span></div>`).join('');
 }
 const RY = { 2025: 0, 2026: 0 }, FUT = { 2027: 144.33, 2028: 100.36, 2029: 86.14 }, RANGE = [[2030, 54, 120, 'Prognos 2024', -9], [2030, 65, 101, 'Agora / Aurora 2025', 9]];
 let of = null;
@@ -196,18 +196,18 @@ function drawOut() {
 }
 const ann = k => { const t = T[k], z = .06; return t.capex * (z / (1 - Math.pow(1 + z, -t.life)) + t.om); }; // Mrd. € je GW und Jahr
 // Wirkung von e Mrd. € in Gruppe g: a vorher, b nachher
-function effect(g, e, a, b) { let cost = 0, sub = 0; for (const k in GR[g].w) { const gw = e * GR[g].w[k] / T[k].capex, c = gw * ann(k); cost += c; sub += Math.max(0, c - gw * b.rev[k]); } return { d: a.avg - b.avg, co: a.co2 - b.co2, peak: a.peak - b.peak, cost, sub, net: a.cost - b.cost - sub }; }
-const AIM = { billig: { n:'Günstig', t:'günstigen Strom' }, klima: { n:'Klima', t:'weniger CO₂' }, spitze: { n:'Spitzen', t:'weniger Preisspitzen' }, alles: { n:'Ausgewogen', t:'alle drei Ziele zusammen' } };
-function score(list) { const m = k => Math.max(1e-6, ...list.map(x => x[k])), md = m('d'), mc = m('co'), mp = m('peak'), c = v => Math.max(-1, v); for (const x of list) x.s = { billig: x.d, klima: x.co, spitze: x.peak, alles: (c(x.d / md) + c(x.co / mc) + c(x.peak / mp)) / 3 * 100 }[S.aim]; return list.sort((a, b) => b.s - a.s); }
-const val = x => ({ billig: () => `${sg(-x.d, 1)} €`, klima: () => `${sg(-x.co, 1)} Mt`, spitze: () => `${sg(-x.peak)} €`, alles: () => `${nf(Math.max(0, x.s))} Punkte` })[S.aim]();
+function effect(g, e, a, b) { let cost = 0, sub = 0; for (const k in GR[g].w) { const gw = e * GR[g].w[k] / T[k].capex, c = gw * ann(k); cost += c; sub += Math.max(0, c - gw * b.rev[k]); } return { d: a.avg - b.avg, co: a.co2 - b.co2, peak: a.peak - b.peak, eve: a.eve - b.eve, spr: a.spread - b.spread, cost, sub, net: a.cost - b.cost - sub }; }
+const AIM = { billig: { n:'Günstig', t:'günstigen Strom' }, klima: { n:'Klima', t:'weniger CO₂' }, spitze: { n:'Spitzen', t:'weniger Preisspitzen' }, tag: { n:'Tag', t:'kleinere Schwankungen am Tag' }, alles: { n:'Alles', t:'alle drei Ziele zusammen' } };
+function score(list) { const m = k => Math.max(1e-6, ...list.map(x => x[k])), md = m('d'), mc = m('co'), mp = m('peak'), c = v => Math.max(-1, v); for (const x of list) x.s = { billig: x.d, klima: x.co, spitze: x.peak, tag: x.spr, alles: (c(x.d / md) + c(x.co / mc) + c(x.peak / mp)) / 3 * 100 }[S.aim]; return list.sort((a, b) => b.s - a.s); }
+const val = x => ({ billig: () => `${sg(-x.d, 1)} €`, klima: () => `${sg(-x.co, 1)} Mt`, spitze: () => `${sg(-x.peak)} €`, tag: () => `${sg(-x.spr)} €`, alles: () => `${nf(Math.max(0, x.s))} Punkte` })[S.aim]();
 const gwTxt = (g, e) => Object.entries(GR[g].w).map(([k, w]) => `${nf(e * w / T[k].capex, 1)} GW ${T[k].n}`).join(', ');
 let openG = '';
 function drawLev() {
   if (!cur || Object.keys(levs).length < 5) return;
   const a = score(Object.keys(GR).map(g => ({ g, ...effect(g, 10, cur, levs[g]) }))), mx = Math.max(1e-6, a[0].s), b = a[0];
-  const unit = { billig: `senken den Schnitt um ${nf(b.d, 1)} € je MWh`, klima: `sparen ${nf(b.co, 1)} Mio. t CO₂ im Jahr`, spitze: `machen die 100 teuersten Stunden im Mittel ${nf(b.peak)} € billiger`, alles: 'treffen Preis, CO₂ und Spitzen am besten zusammen' }[S.aim];
+  const unit = { billig: `senken den Schnitt um ${nf(b.d, 1)} € je MWh`, klima: `sparen ${nf(b.co, 1)} Mio. t CO₂ im Jahr`, spitze: `machen die 100 teuersten Stunden im Mittel ${nf(b.peak)} € billiger`, tag: `verkleinern den Abstand zwischen billigster und teuerster Stunde am Tag um ${nf(b.spr)} €`, alles: 'treffen Preis, CO₂ und Spitzen am besten zusammen' }[S.aim];
   $('levp').innerHTML = nb(b.s <= 0 ? 'Für dieses Ziel bringt hier keine Gruppe etwas.' : `Für ${AIM[S.aim].t} im Jahr ${S.y} steht vorn: <b>${GR[b.g].n}</b>. 10 Mrd. € ${unit}.` + (b.net < 0 ? ' Es kostet aber mehr, als es spart.' : S.aim !== 'klima' && b.co < -.5 ? ` Der CO₂-Ausstoß steigt dabei um ${nf(-b.co, 1)} Mio. t.` : ''));
-  $('lev').innerHTML = nb(a.map(x => { const G = GR[x.g], parts = [S.aim !== 'billig' && `Preis ${sg(-x.d, 1)} €`, `Nutzen ${sg(x.net, 1)} Mrd. € im Jahr`, S.aim !== 'klima' && `CO₂ ${sg(-x.co, 1)} Mt`].filter(Boolean).join(', ');
+  $('lev').innerHTML = nb(a.map(x => { const G = GR[x.g], parts = [S.aim !== 'billig' && `Preis ${sg(-x.d, 1)} €`, S.aim !== 'klima' && `CO₂ ${sg(-x.co, 1)} Mt`, `Abendpreis ${sg(-x.eve, 1)} €`, S.aim !== 'tag' && `Tagesabstand ${sg(-x.spr)} €`, `Nutzen ${sg(x.net, 1)} Mrd. € im Jahr`].filter(Boolean).map(t => `<span>${t}</span>`).join(' ');
     return `<div class="g"><details data-g="${x.g}"${openG === x.g ? ' open' : ''}><summary><span class="t">${G.n}<strong>${val(x)}</strong></span><span class="track" style="display:block"><i style="width:${Math.max(0, x.s) / mx * 100}%;background:var(${G.c})"></i></span><small>${parts}</small></summary><div class="d"><span>${G.d}</span><span><b>10 Mrd. € sind:</b> ${gwTxt(x.g, 10)}.</span><span><b>Kosten:</b> ${nf(x.cost, 1)} Mrd. € im Jahr, davon ${x.sub < .05 ? 'nichts' : nf(x.sub, 1) + ' Mrd. €'} als Zuschuss, der Rest kommt vom Markt.</span><span><b>Preisspitzen:</b> ${sg(-x.peak)} € in den 100 teuersten Stunden.</span></div></details><button class="plus" data-inv="${x.g}" aria-label="In ${G.n} investieren">+</button></div>`; }).join(''));
   invUi();
 }
@@ -224,7 +224,7 @@ function planUi() {
   if (!plan) { $('best').innerHTML = ''; $('bestp').textContent = 'Das Spiel verteilt 50 Mrd. € in fünf Schritten auf die Gruppen, die deinem Ziel am meisten bringen.'; return; }
   const n = {}; for (const g of plan.pick) n[g] = (n[g] || 0) + 10; const e = Object.entries(n).sort((a, b) => b[1] - a[1]);
   $('best').innerHTML = e.length ? `<div class="bl">${e.map(([g, v]) => `<i style="flex:${v};background:var(${GR[g].c})"></i>`).join('')}</div><ul>${e.map(([g, v]) => `<li><i style="background:var(${GR[g].c})"></i>${GR[g].n}<b>${v} Mrd. €</b></li>`).join('')}</ul>` : '';
-  if (plan.done) $('bestp').innerHTML = nb(`Für ${AIM[S.aim].t} im Jahr ${S.y}: Schnitt <b>${sg(plan.a.avg - plan.s.avg, 1)} €</b>, CO₂ <b>${sg(plan.a.co2 - plan.s.co2, 1)} Mt</b>, Spitzen <b>${sg(plan.a.peak - plan.s.peak)} €</b>.`);
+  if (plan.done) $('bestp').innerHTML = nb(`Für ${AIM[S.aim].t} im Jahr ${S.y}: Schnitt <b>${sg(plan.a.avg - plan.s.avg, 1)} €</b>, CO₂ <b>${sg(plan.a.co2 - plan.s.co2, 1)} Mt</b>, Spitzen <b>${sg(plan.a.peak - plan.s.peak)} €</b>, Abendpreis <b>${sg(plan.a.eve - plan.s.eve, 1)} €</b>, Tagesabstand <b>${sg(plan.a.spread - plan.s.spread)} €</b>.`);
 }
 // Ausbau
 const EV = [
@@ -333,7 +333,7 @@ $('out').addEventListener('click', e => { const v = of && yAt(e.clientX - $('out
 const LINK = (u, t) => `<a href="${u}">${t}</a>`;
 $('studies').innerHTML = [
   ['Gas ist der größte Preistreiber', 'Herbst 2026: Steigt Gas um 1 €, steigt Strom um rund 1,5 €. Gas erklärt 72 € des Anstiegs um 91 €/MWh.', 'Das Spiel kommt für 2026 ebenfalls auf rund 1,5 €.', LINK('https://www.cleanthinking.de/gaspreis-treibt-strompreis', 'Fraunhofer ISE, Bericht bei Cleanthinking, Dez. 2026')],
-  ['Batterien glätten, senken den Schnitt aber kaum', '20 GW Batterien hätten 2025 den Tagesabstand zwischen billig und teuer von 130 auf 53 €/MWh gedrückt und negative Stunden von 575 auf 271 gesenkt.', 'Das Spiel zeigt dieselbe Richtung: rund 40 % weniger Abstand, der Durchschnitt bleibt fast gleich.', LINK('https://www.ise.fraunhofer.de/content/dam/ise/de/documents/presseinformationen/2026/Dokumentation_Batteriespeicher_Strommarkt_2025.pdf', 'Fraunhofer ISE 2026')],
+  ['Batterien glätten, senken den Schnitt aber kaum', '20 GW Batterien hätten 2025 den Tagesabstand zwischen billig und teuer von 130 auf 53 €/MWh gedrückt und negative Stunden von 575 auf 271 gesenkt.', 'Das Spiel kommt für 2025 auf einen Rückgang von 111 auf 57 €, der Durchschnitt bleibt fast gleich. Negative Stunden verschwinden im Spiel stärker als in der Studie.', LINK('https://www.ise.fraunhofer.de/content/dam/ise/de/documents/presseinformationen/2026/Dokumentation_Batteriespeicher_Strommarkt_2025.pdf', 'Fraunhofer ISE 2026')],
   ['Großspeicher ersetzen Gaskraftwerke', 'Großbatterien senken den Großhandelspreis 2030 bis 2050 im Schnitt um etwa 1 €/MWh und sparen bis 2030 rund 9 GW zusätzliche Gaskraftwerke.', 'Auch im Spiel ist der Effekt auf den Durchschnitt klein.', LINK('https://www.frontier-economics.com/media/jmxlrpul/frontier-economics_wert-von-bess-im-deutschen-stromsystem_-final-report.pdf', 'Frontier Economics 2023')],
   ['Drei Kernkraftwerke hätten 1 bis 7 € gebracht', 'Mit Weiterbetrieb der letzten drei Anlagen (rund 4 GW) wäre Strom 2023 um 1 bis 8 % billiger gewesen.', 'Das Spiel liegt mit 4 GW bei etwa 7 € für 2025 und 11 € für 2026, also am oberen Rand oder darüber.', LINK('https://iwh-halle.de/fileadmin/user_upload/publications/wirtschaft_im_wandel/wiwa_2024-03_Atomausstieg.pdf', 'IWH Halle 2024')],
   ['Mehr Wind und Solar: rund 20 € weniger', 'Mit planmäßigem Ausbau kostet Strom 2030 im Schnitt 65 bis 81 €/MWh, bei gedrosseltem Ausbau 85 bis 101 €.', 'Im Spiel ist es 2030 ohne Eingriffe teurer, rund 95 € im Trend und 86 € mit erreichten Zielen, vor allem wegen höherer CO₂-Preise und knapper sicherer Leistung.', LINK('https://www.agora-energiewende.de/publikationen/erneuerbare-energien-senken-strompreise-unabhaengig-von-der-nachfrage', 'Agora Energiewende und Aurora 2025')],

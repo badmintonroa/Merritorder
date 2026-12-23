@@ -11,7 +11,7 @@ const Model = (() => {
     2026: { gas:[34.11,32.50,52.87,44.98,47.09,44.97,53.22,61.96,75.28,86.21,88.42,74.99], co2:[88,73,70,73,75,77,80,82.3,85.6,87,85,83], coal:[12.3,12.5,14.5,14.5,14.7,14.8,15.3,16.1,17,17.5,18,17.8] }
   };
   // Stellgrößen, an 2026 angepasst (siehe fit.js)
-  const TH = /*TH*/{kc:0.9452,ligE0:0.46,ligE1:0.3048,ligMin:0.3442,coE0:0.4434,coE1:0.3435,coMin:0.2471,chp:1.8503,chpW:3.7358,chpK:0.4274,gE0:0.5532,gE1:0.3834,gCap:23.323,gtE0:0.414,gtE1:0.2003,gtCap:3.0801,gMk:0.0176,gtMk:0.308,scA:0.3283,scW:7.757,k0:-0.0551,k1:0.5725,k2:0.7751,k3:0.8033,k4:1.0186,k5:1.3935,k6:1.0155,ramp:0.7057,fW:2.6427,gx:1.0522,fE:0.5941,fR:-0.2705,fSea:-11.8182,SL:4.273,NTC:15.0215,neg:0.4492,vom:0.655,balance:1.2028,fHy:-16.0491}/*TH*/;
+  const TH = /*TH*/{kc:0.9348,ligE0:0.4566,ligE1:0.3367,ligMin:0.3513,coE0:0.4733,coE1:0.3721,coMin:0.2232,chp:2.696,chpW:1.4192,chpK:0.4408,gE0:0.5585,gE1:0.3873,gCap:25.8607,gtE0:0.4235,gtE1:0.2196,gtCap:2.1076,gMk:0.0845,gtMk:0.3734,scA:1.6179,scW:12.6762,k0:0.1124,k1:0.4813,k2:0.6834,k3:0.7956,k4:1.0934,k5:1.5106,k6:1.153,ramp:0.6303,fW:3.4275,gx:0.9963,fE:0.1576,fR:0.5488,fSea:-0.8035,SL:3.9062,NTC:15.1029,neg:0.2,vom:3.7272,balance:2.3702,fHy:-19.9623,pk:0.0,stm:8.402,pump:1.5}/*TH*/;
   const EF = { lig:.399, coal:.338, gas:.202, oil:.267 };
   const mc = (f, ef, co, eta, v) => (f + ef * co) / eta + v;
   // Tageswerte aus Monatsmitteln, stetig und mittelwerttreu
@@ -61,8 +61,10 @@ const Model = (() => {
       res[h] = y.load[h] - y.on[h] - y.off[h] - y.pv[h] + th.balance;
       const g = 100 * Math.pow(mc(gD[d], EF.gas, cD[d], .52, 3) / 100, th.gx), f = Math.min(5.99, Math.max(0, (FO[h] + th.fR * (FO[h] - (cF[fb] - cF[fa]) / (fb - fa)) + th.fHy * WINT[m] + th.fW * (14 - y.wa[m]) + 8) / 16)), i = f | 0; // Knappheit bei den Nachbarn, 16-GW-Stufen
       pf[h] = g * (KN[i] + (KN[i + 1] - KN[i]) * (f - i)) + th.fSea * WINT[m]; }
-    // Anfahrkosten: kurze Spitzen werden teurer, kurze Täler billiger als der Tagesschnitt
-    if (th.ramp) { const c = new Float64Array(H + 1); for (let h = 0; h < H; h++) c[h + 1] = c[h] + res[h]; const e = Float64Array.from(res); for (let h = 0; h < H; h++) { const a = Math.max(0, h - 9), b = Math.min(H, h + 10); e[h] = th.ramp * (res[h] - (c[b] - c[a]) / (b - a)); } for (let h = 0; h < H; h++) res[h] += e[h]; }
+    // Anfahrkosten: kurze Spitzen werden teurer, kurze Täler billiger als der Tagesschnitt (±9 Stunden), steile Abend- und Morgenspitzen zusätzlich (±3 Stunden)
+    const cum = new Float64Array(H + 1), KS = 1 + th.ramp * 18 / 19 + th.pk * 6 / 7; // KS: Speicher glätten auch diesen Aufschlag
+    for (let h = 0; h < H; h++) cum[h + 1] = cum[h] + res[h];
+    for (let h = 0; h < H; h++) { const x = res[h], a = Math.max(0, h - 9), b = Math.min(H, h + 10), c = Math.max(0, h - 3), e = Math.min(H, h + 4); res[h] = x + th.ramp * (x - (cum[b] - cum[a]) / (b - a)) + th.pk * (x - (cum[e] - cum[c]) / (e - c)); }
     const SL = th.SL, N = th.NTC;
     const imp = (p, h) => { const g = p - pf[h], x = g / (SL * (1 + Math.max(0, pf[h]) / 150)); return x > N ? N : x < -N ? -N : x; };
     const solve = (r, h) => { const o = (h / 24 | 0) * PN; let lo = 0, hi = PN - 1; if (TB[o + hi] + imp(P1, h) < r) return P1; while (lo < hi) { const k = lo + hi >> 1; TB[o + k] + imp(P0 + k, h) >= r ? hi = k : lo = k + 1; }
@@ -70,9 +72,9 @@ const Model = (() => {
     for (let h = 0; h < H; h++) price[h] = solve(res[h], h);
     // Speicher: jeden Tag billig laden und teuer entladen, solange der Abstand die Verluste deckt
     const net = new Float64Array(24), soc = new Float64Array(25);
-    for (const u of [{ gw: 5.6, gwh: 36, eta: .76 }, ...y.bats]) { if (!(u.gw > 0)) continue; const eta = u.eta || .87, step = Math.max(.25, u.gwh / 20);
+    for (const u of [{ gw: th.pump, gwh: th.pump * 6.4, eta: .76 }, ...y.bats]) { if (!(u.gw > 0)) continue; const eta = u.eta || .87, step = Math.max(.25, u.gwh / 20);
       for (let d = 0; d < 365; d++) { const s = d * 24; net.fill(0); soc.fill(u.gwh / 2);
-        for (let it = 0; it < 120; it++) { let bi = -1, bj = -1, best = 3;
+        for (let it = 0; it < 120; it++) { let bi = -1, bj = -1, best = th.stm;
           for (let i = 0; i < 24; i++) { if (net[i] < 0 || net[i] + step > u.gw + 1e-9 && net[i] > 0) continue; const pi = price[s + i] >= 0 ? price[s + i] / eta : price[s + i];
             if (step > u.gw + 1e-9 && net[i] > 0) continue;
             let mx = -1e9, mn = 1e9;
@@ -81,7 +83,7 @@ const Model = (() => {
           if (bi < 0) break;
           const a = s + bi, b = s + bj; net[bi] += step; net[bj] -= step;
           if (bi < bj) for (let k = bi + 1; k <= bj; k++) soc[k] += step; else for (let k = bj + 1; k <= bi; k++) soc[k] -= step;
-          res[a] += step / eta; stor[a] += step / eta; res[b] -= step; stor[b] -= step; price[a] = solve(res[a], a); price[b] = solve(res[b], b);
+          res[a] += step / eta * KS; stor[a] += step / eta; res[b] -= step * KS; stor[b] -= step; price[a] = solve(res[a], a); price[b] = solve(res[b], b);
         } } }
     const imps = new Float64Array(H); for (let h = 0; h < H; h++) imps[h] = imp(price[h], h);
     return light ? { price, imps } : finish(y, price, stor, imps, BL);
@@ -98,9 +100,10 @@ const Model = (() => {
       setter[last] = (setter[last] || 0) + 1; if (p > 200) hi++; if (p > 500) top++;
       cost += p * y.load[h]; L += y.load[h]; day[d] += p / 24; mon[month[h]] += p / (MD[month[h]] * 24); avg += p / H; if (p > max) max = p; }
     for (let d = 0; d < 365; d++) { let a = 1e9, b = -1e9; for (let i = 0; i < 24; i++) { const p = price[d * 24 + i]; if (p < a) a = p; if (p > b) b = p; } spread += (b - a) / 365; }
+    let eve = 0; for (let d = 0; d < 365; d++) { const a = d * 24 + (d >= 87 && d < 297 ? 17 : 18); for (let h = a; h < a + 4; h++) eve += price[h]; } // Abend: 18 bis 22 Uhr Ortszeit
     for (const k in gen) gen[k] /= 1000;
     const peak = Float64Array.from(price).sort().slice(-100).reduce((s, v) => s + v, 0) / 100; // Mittel der 100 teuersten Stunden
-    return { price, stor, imps, BL, gen, setter, day, mon, avg, max, neg, hi, top, spread, co2: co2 / 1000, cost: cost / 1e6, load: L / 1000, im: im / 1000, ex: ex / 1000, curt: curt / 1000, peak, rev: revenue(y, price) };
+    return { price, stor, imps, BL, gen, setter, day, mon, avg, max, neg, hi, top, spread, co2: co2 / 1000, cost: cost / 1e6, eve: eve / 1460, load: L / 1000, im: im / 1000, ex: ex / 1000, curt: curt / 1000, peak, rev: revenue(y, price) };
   }
   // Was 1 GW Neubau im Jahr am Markt verdient (Mrd. €, nach Brennstoff und CO₂)
   function revenue(y, price) {

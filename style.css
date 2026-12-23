@@ -67,6 +67,7 @@ summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-
 .g .t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:17px;line-height:1.2}.g .t strong{font:700 25px/1 "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 .track{height:10px;background:var(--track);border-radius:3px;margin:6px 0 5px}.track i{display:block;height:10px;border-radius:3px;min-width:2px}
 .g small{display:block;font-weight:400;font-size:14px;color:var(--mut);line-height:1.35}
+.g small span{display:inline-block;margin-right:12px}
 .g .d{font-size:15px;padding:0 0 12px;display:grid;gap:4px}
 .h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .st2{display:grid;grid-template-columns:minmax(0,1fr) 44px 84px 44px;align-items:center;padding:3px 0;line-height:1.25}.st2 b{text-align:center;font-variant-numeric:tabular-nums}.st2 button{border:0;background:none;padding:0;font-size:24px}.st2 small{display:block;color:var(--mut);font-size:14px}
