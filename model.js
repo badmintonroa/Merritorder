@@ -31,10 +31,12 @@ const Model = (() => {
     spread('ccgt', th.gCap * k - chp, 10, th.gE0, th.gE1, e => mc(gas, EF.gas, co, e, th.vom), (p, x) => p * (1 + th.gMk * x * x));
     if (y.cap.ccgt > 0) spread('ccgt', y.cap.ccgt * .9, 4, .61, .58, e => mc(gas, EF.gas, co, e, th.vom));
     spread('gt', th.gtCap * k, 8, th.gtE0, th.gtE1, e => mc(gas, EF.gas, co, e, 5), (p, x) => p * (1 + th.gtMk * x * x));
+    for (let i = 0; i < 4; i++) if (y.cap.flex) add('flex', y.cap.flex / 4, 120 + 33 * i); // Industrie, die gegen Bezahlung Last senkt
     if (y.cap.gt > 0) spread('gt', y.cap.gt * .92, 3, .40, .38, e => mc(gas, EF.gas, co, e, 5));
     // Knappheit: Reserven, Ölanlagen und Verbraucher, die bei hohen Preisen abschalten
     const g0 = mc(gas, EF.gas, co, th.gtE1, 5) * (1 + th.gtMk);
     for (let i = 0; i < 10; i++) add(i < 2 ? 'oil' : 'flex', th.scW / 10, Math.min(1450, g0 * (1 + th.scA * Math.pow((i + 1) / 10, 1.6) * 2)));
+    for (let i = 0; i < 6; i++) if (y.dsm) add('flex', y.dsm / 6, 100 + 30 * i); // neue Verbraucher, die bei hohen Preisen pausieren
     return B.sort((a, b) => a[2] - b[2]);
   }
   const q = new Float64Array(PN);
@@ -97,7 +99,18 @@ const Model = (() => {
       cost += p * y.load[h]; L += y.load[h]; day[d] += p / 24; mon[month[h]] += p / (MD[month[h]] * 24); avg += p / H; if (p > max) max = p; }
     for (let d = 0; d < 365; d++) { let a = 1e9, b = -1e9; for (let i = 0; i < 24; i++) { const p = price[d * 24 + i]; if (p < a) a = p; if (p > b) b = p; } spread += (b - a) / 365; }
     for (const k in gen) gen[k] /= 1000;
-    return { price, stor, imps, BL, gen, setter, day, mon, avg, max, neg, hi, top, spread, co2: co2 / 1000, cost: cost / 1e6, load: L / 1000, im: im / 1000, ex: ex / 1000, curt: curt / 1000 };
+    const peak = Float64Array.from(price).sort().slice(-100).reduce((s, v) => s + v, 0) / 100; // Mittel der 100 teuersten Stunden
+    return { price, stor, imps, BL, gen, setter, day, mon, avg, max, neg, hi, top, spread, co2: co2 / 1000, cost: cost / 1e6, load: L / 1000, im: im / 1000, ex: ex / 1000, curt: curt / 1000, peak, rev: revenue(y, price) };
+  }
+  // Was 1 GW Neubau im Jahr am Markt verdient (Mrd. €, nach Brennstoff und CO₂)
+  function revenue(y, price) {
+    const r = { nuc:0, ccgt:0, gt:0, bat:0, psp:0, flex:0, on:0, off:0, pv:0 }, gD = y.gasD || daily(y.gas), cD = daily(y.co2), I = y.inst || { on:1, off:1, pv:1 };
+    for (let d = 0; d < 365; d++) { const a = mc(gD[d], EF.gas, cD[d], .595, 3), b = mc(gD[d], EF.gas, cD[d], .39, 5), s = d * 24;
+      for (let h = s; h < s + 24; h++) { const p = price[h], q = Math.max(0, p); for (const k of ['on','off','pv']) r[k] += q * y[k][h] / I[k];
+        r.nuc += .9 * Math.max(0, p - 11); r.ccgt += .9 * Math.max(0, p - a); r.gt += .92 * Math.max(0, p - b); r.flex += Math.max(0, p - 170); }
+      const o = Array.from(price.slice(s, s + 24)).sort((u, v) => u - v);
+      for (let i = 0; i < 5; i++) { const lo = o[i], hi = o[23 - i]; if (i < 4) r.bat += Math.max(0, hi - (lo > 0 ? lo / .87 : lo)); r.psp += Math.max(0, hi - (lo > 0 ? lo / .76 : lo)); } }
+    for (const k in r) r[k] /= 1e6; return r;
   }
   // Güte: Anteil des Preises, der getroffen wird = 1 − Summe |Fehler| / Summe |echter Preis|
   function score(sim, real, n) { const f = w => { let e = 0, s = 0, sx = 0, sy = 0, xx = 0, yy = 0, xy = 0, k = 0; for (let a = 0; a < n; ) { const z = Math.min(n, w === 720 ? mStart[month[a] + 1] || H : a + w); let u = 0, v = 0; for (let h = a; h < z; h++) { u += sim[h]; v += real[h]; } u /= z - a; v /= z - a; const g = z - a; e += g * Math.abs(u - v); s += g * Math.abs(v); k++; sx += u; sy += v; xx += u * u; yy += v * v; xy += u * v; a = z; }

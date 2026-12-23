@@ -9,95 +9,113 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band top">
-  <div class="title"><h1>Merit-Order-Spiel</h1><p>Der deutsche Strommarkt, Stunde für Stunde. Dreh am Gaspreis, bau Kraftwerke und sieh, was der Strom dann kostet.</p></div>
-  <label class="mission">Auftrag<select id="mission"></select></label>
-</header>
-
-<div class="hud" id="hud">
-  <div class="play"><button id="play" aria-label="Simulation anhalten">❚❚</button>
-    <div><b id="clock">wird geladen</b><span id="phase"></span></div></div>
-  <div class="now"><strong id="price">–</strong><span>€/MWh jetzt</span></div>
-  <div class="avg"><strong id="avg">–</strong><span id="avgl">Ø im Jahr</span></div>
-  <div class="diff"><strong id="diff">–</strong><span>durch deine Eingriffe</span></div>
-</div>
-<div class="band goal" id="goal" hidden></div>
+<header class="top" id="hud"><div class="in">
+  <h1>Merit-Order-Spiel</h1>
+  <nav id="tabs" aria-label="Bereiche">
+    <button data-tab="markt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V13H8V9H13V5H18V19Z"/></svg>Markt</button>
+    <button data-tab="invest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V20M4 12H20"/></svg>Investieren</button>
+    <button data-tab="ausbau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L9 11L13 14L21 6"/></svg>Ausbau</button>
+    <button data-tab="wissen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H11V20H4ZM13 5H20V20H13Z"/></svg>Wissen</button>
+  </nav>
+  <div class="yr"><button id="yprev" aria-label="Ein Jahr zurück">‹</button><strong id="yr">2026</strong><button id="ynext" aria-label="Ein Jahr weiter">›</button></div>
+  <div class="pr"><strong id="avg">–</strong><span>je MWh im Schnitt</span></div>
+  <p id="diff">wird geladen</p>
+</div></header>
+<div class="goal" id="goal" hidden></div>
 
 <main>
-<section class="band stage">
-  <div class="mapbox">
-    <svg id="map" role="img" aria-label="Karte der Kraftwerke in Deutschland"></svg>
-    <div class="flow" id="flow"></div>
-  </div>
-  <div class="merit">
-    <h2>Wer setzt gerade den Preis?</h2>
-    <p id="setter" class="lead">&nbsp;</p>
-    <div class="cv"><canvas id="stack"></canvas><div class="tip" id="tip1" hidden></div></div>
-    <div class="keys" id="keys"></div>
-    <div class="time">
-      <input type="range" id="scrub" min="0" max="8759" step="1" value="0" aria-label="Stunde im Jahr">
-      <div class="row"><div class="seg" id="speed" role="group" aria-label="Tempo"></div><div class="seg" id="jump" role="group" aria-label="Sprungziele"></div></div>
+<section data-v="markt">
+  <div class="mk">
+    <div class="mk-h">
+      <h2>Wer setzt gerade den Preis?</h2>
+      <p id="setter" class="lead">&nbsp;</p>
+      <div class="time">
+        <button id="play" aria-label="Simulation anhalten">❚❚</button>
+        <div><b id="clock">wird geladen</b><span id="phase"></span></div>
+        <div class="now"><strong id="price">–</strong><span>jetzt</span></div>
+        <input type="range" id="scrub" min="0" max="8759" step="1" value="0" aria-label="Stunde im Jahr">
+      </div>
+      <div class="row2">
+        <select id="speed" aria-label="Tempo"></select>
+        <select id="jump" aria-label="Springe zu"></select>
+      </div>
     </div>
+    <div class="seg" id="pane" role="group" aria-label="Ansicht"><button data-p="kurve">Angebot</button><button data-p="karte">Karte</button><button data-p="jahr">Jahr</button></div>
+    <div class="pane p-kurve"><h3>Angebot, vom billigsten zum teuersten</h3><div class="cv"><canvas id="stack"></canvas><div class="tip" id="tip1" hidden></div></div><div class="keys" id="keys"></div></div>
+    <div class="pane p-karte mapbox"><svg id="map" role="img" aria-label="Karte der Kraftwerke in Deutschland"></svg><div class="flow" id="flow"></div></div>
+    <div class="pane p-jahr"><h3 id="yearh">Strompreis im Jahr</h3><div class="legend" id="leg1"></div><div class="cv"><svg id="year" class="chart"></svg><div class="tip" id="tip2" hidden></div></div><div class="facts" id="facts"></div></div>
+    <div class="levers"><div id="sl-main"></div>
+      <details><summary>CO₂-Preis, Verbrauch und Wetter</summary><div id="sl-more"></div>
+        <label class="sel">Wetter ab 2027<select id="wx"><option value="2026">wie 2026</option><option value="2025">wie 2025</option></select></label>
+      </details></div>
   </div>
 </section>
 
-<section class="band desk">
-  <div class="levers">
-    <h2>Preise und Verbrauch</h2>
-    <div id="sliders"></div>
-    <label class="sel">Wetter ab 2027<select id="wx"><option value="2026">wie 2026</option><option value="2025">wie 2025</option></select></label>
-    <label class="sel">Neue Anlagen<select id="lead"><option value="0">sofort am Netz</option><option value="1">mit Bauzeit</option></select></label>
+<section data-v="invest" hidden>
+  <div class="iv">
+    <div>
+      <h2>Worin lohnt es sich?</h2>
+      <div class="seg" id="aim" role="group" aria-label="Dein Ziel"></div>
+      <p class="lead" id="levp">Wird berechnet.</p>
+      <div id="lev"></div>
+      <p class="note">Nutzen heißt: günstigerer Einkauf aller Verbraucher pro Jahr, minus der Zuschuss, den die Anlagen brauchen. Tippe auf eine Gruppe für Einzelheiten.</p>
+    </div>
+    <aside>
+      <div class="box" id="planbox">
+        <div class="h"><h3 id="spent">Dein Plan</h3><button id="reset" class="txt">Leeren</button></div>
+        <div id="plan"></div>
+        <label class="sel">Betrag je Klick<select id="amt"><option value="1">1 Mrd. €</option><option value="5">5 Mrd. €</option><option value="10">10 Mrd. €</option><option value="25">25 Mrd. €</option></select></label>
+        <label class="sel">Neue Anlagen<select id="lead"><option value="0">sofort am Netz</option><option value="1">mit Bauzeit</option></select></label>
+        <details><summary>Einzelne Technik bauen</summary><div id="cards"></div></details>
+      </div>
+      <div class="box">
+        <h3>Bestes Paket suchen</h3>
+        <p id="bestp">Das Spiel verteilt 50 Mrd. € in fünf Schritten auf die Gruppen, die deinem Ziel am meisten bringen.</p>
+        <div id="best"></div>
+        <div class="btns"><button id="find" class="pri">Paket berechnen</button><button id="take" hidden>In meinen Plan übernehmen</button></div>
+      </div>
+      <label class="mission">Auftrag spielen<select id="mission"></select></label>
+    </aside>
   </div>
-  <div class="build">
-    <div class="h"><h2>Bauen</h2><p id="spent"></p><button id="reset">Alles zurücksetzen</button></div>
-    <div id="cards"></div>
+</section>
+
+<section data-v="ausbau" hidden>
+  <h2>Was kommt bis 2035?</h2>
+  <div class="seg w" id="path" role="group" aria-label="Ausbaupfad"><button data-path="trend">Trend</button><button data-path="ziel">Ausbauziele erreicht</button></div>
+  <p class="lead" id="outp"></p>
+  <div class="ab">
+    <div>
+      <h3>Strompreis, Jahresmittel in €/MWh</h3>
+      <div class="cv"><svg id="out" class="chart"></svg><div class="tip" id="tip3" hidden></div></div>
+      <div class="legend" id="leg2"></div>
+      <p class="note">Tippe auf ein Jahr, um dorthin zu springen.</p>
+      <h3 class="gap">Kraftwerke und Speicher in GW</h3>
+      <div class="scroll"><table id="caps"></table></div>
+      <p class="note" id="pathp"></p>
+    </div>
+    <div><h3>Was wann gebaut wird und was schließt</h3><div id="events"></div></div>
   </div>
 </section>
 
-<section class="band">
-  <div class="h"><h2 id="yearh">Strompreis im Jahr</h2><div class="legend" id="leg1"></div></div>
-  <div class="cv"><svg id="year" class="chart"></svg><div class="tip" id="tip2" hidden></div></div>
-  <div class="facts" id="facts"></div>
-</section>
-
-<section class="band alt">
-  <div class="h"><h2 id="outh">So geht es bis 2035 weiter</h2><div class="legend" id="leg2"></div></div>
-  <div class="cv"><svg id="out" class="chart"></svg><div class="tip" id="tip3" hidden></div></div>
-  <p class="note">Tippe auf ein Jahr, um dorthin zu springen. Ab 2027 rechnet das Modell mit dem Ausbau- und Brennstoffpfad weiter unten.</p>
-</section>
-
-<section class="band">
-  <h2 id="levh">Was bringen 10 Milliarden Euro?</h2>
-  <p class="lead" id="levp"></p>
-  <div id="lev" class="lev"></div>
-  <p class="note">Jede Zeile legt 10 Mrd. € zusätzlich in genau eine Technik. „Ersparnis“ ist der günstigere Einkauf aller Verbraucher an der Börse pro Jahr. „Kosten“ sind Abschreibung, 6 % Zins und Betrieb pro Jahr, ohne Netzausbau, Brennstoff, Rückbau und Endlager. Ein Plus heißt nicht automatisch, dass sich die Anlage für ihren Betreiber lohnt.</p>
-</section>
-
-<section class="band alt">
-  <h2>Wie gut trifft das Modell die Wirklichkeit?</h2>
-  <p class="lead" id="fitp"></p>
-  <div class="scroll"><table id="fit"></table></div>
+<section data-v="wissen" hidden>
+  <h2>Wie gut ist das Modell?</h2>
+  <p class="lead" id="fitp">Wird berechnet.</p>
   <div class="legend" id="leg4"></div>
   <div class="cv"><svg id="mon" class="chart small"></svg><div class="tip" id="tip4" hidden></div></div>
-  <p class="note">Trefferquote = 100 % minus Summe der Abweichungen geteilt durch Summe der echten Preise. Echte Preise fließen nie in die Rechnung ein, sie dienten nur zum Einstellen der Kostenparameter. Eingestellt wurde auf jeder zweiten Woche, die übrigen Wochen sind Prüfwochen.</p>
-</section>
-
-<section class="band">
-  <h2>Was sagen Studien?</h2>
-  <div id="studies" class="studies"></div>
-</section>
-
-<section class="band alt how">
-  <h2>So rechnet das Spiel</h2>
+  <details><summary>Trefferquote im Einzelnen</summary><div class="scroll"><table id="fit"></table></div>
+    <p class="note">Trefferquote = 100 % minus Summe der Abweichungen geteilt durch Summe der echten Preise. Echte Preise fließen nie in die Rechnung ein, sie dienten nur zum Einstellen der Kostenparameter. Eingestellt wurde auf jeder zweiten Woche, die übrigen Wochen sind Prüfwochen.</p></details>
+  <details><summary>Was sagen Studien?</summary><div id="studies" class="studies"></div></details>
+  <details><summary>So rechnet das Spiel</summary>
   <div class="cols">
   <p><b>Merit-Order.</b> Für jede Stunde werden alle Kraftwerke nach ihren Grenzkosten sortiert: Brennstoff plus CO₂, geteilt durch den Wirkungsgrad. Das teuerste Kraftwerk, das noch gebraucht wird, setzt den Preis für alle.</p>
   <p><b>Echte Daten.</b> Last, Wind, Sonne und die Lage in sieben Nachbarländern sind echte Stundenwerte vom 1.1.2025 bis 22.12.2026. Für die letzten Dezembertage 2026 springt das Vorjahr ein.</p>
   <p><b>Speicher.</b> Batterien und Pumpspeicher laden jeden Tag in den billigsten und entladen in den teuersten Stunden, solange der Abstand die Verluste deckt.</p>
-  <p><b>Zukunft.</b> Gas 2027 bis 2029 folgt dem Terminmarkt vom 25.11.2026 (66,8 / 38,2 / 28,2 €), danach rund 25,5 €. CO₂ steigt auf 138 €/t bis 2035.</p>
-  <p><b>Ausbaupfad.</b> Eigene Annahme: bis 2035 125 GW Wind an Land, 36 GW auf See, 232 GW Solar, 36 GW Großbatterien, 88 TWh mehr Verbrauch, Braunkohle sinkt auf 42 % und Steinkohle auf 24 %.</p>
-  <p><b>Grenzen.</b> Es gibt eine Preiszone ohne Netzengpässe. Speicher planen nur einen Tag voraus. Der Preis ist der Börsenpreis, ohne Netzentgelte und Steuern. Sehr teure Stunden und negative Preise trifft das Modell weniger genau.</p>
-  </div>
-  <p class="note" id="src"></p>
+  <p><b>Zukunft.</b> Ab 2027 läuft das Wetter eines echten Jahres mit dem geplanten Kraftwerkspark weiter. Gas folgt bis 2029 dem Terminmarkt vom 25.11.2026 (66,8 / 38,2 / 28,2 €) und steigt dann bis 2035 auf 37,8 €, CO₂ steigt auf 212 €/t. Beides sind Annahmen der Bundesnetzagentur.</p>
+  <p><b>Nutzen.</b> Günstigerer Einkauf aller Verbraucher an der Börse, minus der Zuschuss, den die neuen Anlagen zusätzlich zu ihren Markterlösen brauchen. Baukosten mit 6 % Zins, ohne Netzausbau, Rückbau und Endlager.</p>
+  <p><b>Neuer Verbrauch.</b> Eigene Annahme: Je ein Viertel davon pausiert bei hohen Preisen (Elektrolyse) oder verschiebt sich um Stunden (Autos, Wärmepumpen).</p>
+  <p><b>Grenzen.</b> Es gibt eine Preiszone ohne Netzengpässe. Speicher planen nur einen Tag voraus. Der Preis ist der Börsenpreis, ohne Netzentgelte und Steuern. Ab 2030 erreicht der Preis in knappen Stunden die Obergrenze des Modells von 1.500 €. Sehr teure Stunden und negative Preise trifft das Modell weniger genau.</p>
+  </div></details>
+  <details><summary>Quellen</summary><p class="note" id="src"></p></details>
 </section>
 </main>
 <div class="toast" id="toast" role="status" hidden></div>
